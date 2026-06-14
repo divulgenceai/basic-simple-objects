@@ -37,6 +37,7 @@ const clock = new THREE.Clock();
 
 const interactables = [];
 const fidgets = [];
+const bursts = [];
 let active = null;
 let isOrbiting = false;
 let soundOn = true;
@@ -54,6 +55,10 @@ const palette = {
   graphite: 0x303840,
   cream: 0xf4ead4,
   green: 0xa3cf65,
+  lemon: 0xf7e36d,
+  pink: 0xff9cc8,
+  violet: 0x7d77ff,
+  orange: 0xffa14a,
 };
 
 setupLights();
@@ -139,6 +144,42 @@ function playChord(notes, duration = 0.14, type = "sine", volume = 0.026) {
   });
 }
 
+function playClick(pitch = 520, bright = true) {
+  playTone(pitch, 0.035, "square", bright ? 0.024 : 0.016, pitch * 0.72);
+  playNoise(0.025, bright ? 0.012 : 0.008, bright ? 2600 : 1200);
+}
+
+function playSnap(pitch = 280) {
+  playTone(pitch, 0.075, "triangle", 0.032, pitch * 1.9);
+  playNoise(0.04, 0.018, 1800);
+}
+
+function playPop(pitch = 180) {
+  playTone(pitch, 0.13, "sine", 0.04, pitch * 0.58);
+  playNoise(0.055, 0.018, 620);
+}
+
+function pulseHaptic(strength = 8) {
+  if (navigator.vibrate) navigator.vibrate(strength);
+}
+
+function burstAt(position, color = 0xffcf70, count = 6) {
+  const material = new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.9 });
+  for (let i = 0; i < count; i++) {
+    const dot = new THREE.Mesh(new THREE.SphereGeometry(0.035, 10, 8), material.clone());
+    dot.position.copy(position);
+    dot.position.y += 0.25;
+    dot.userData.life = 1;
+    dot.userData.velocity = new THREE.Vector3(
+      (Math.random() - 0.5) * 1.5,
+      Math.random() * 1.15 + 0.35,
+      (Math.random() - 0.5) * 1.5,
+    );
+    bursts.push(dot);
+    scene.add(dot);
+  }
+}
+
 function setupLights() {
   const hemi = new THREE.HemisphereLight(0xe7f3ff, 0x26201b, 1.6);
   scene.add(hemi);
@@ -193,6 +234,11 @@ function createObjects() {
   createSlider();
   createStack();
   createBeadOrbit();
+  createPopPad();
+  createRatchetWheel();
+  createMiniKeys();
+  createMarbleRun();
+  createClickCube();
 }
 
 function makePhysical(color, options = {}) {
@@ -270,6 +316,8 @@ function createSpinner() {
       object.userData.spin.y += object.userData.spin.y > 10 ? -5.2 : 8.5;
       object.userData.glow = 1;
       playTone(170, 0.22, "sawtooth", 0.028, 620);
+      burstAt(object.position, palette.brass, 4);
+      pulseHaptic(10);
       setStatus("Brass spinner: speed flick");
     },
     tick: (object, dt) => {
@@ -327,6 +375,8 @@ function createSwitchBank() {
       indicator.scale.setScalar(allOn ? 1.8 : 1);
       playTone(mesh.userData.on ? 580 : 320, 0.07, "square", 0.026, mesh.userData.on ? 720 : 220);
       if (allOn) playChord([660, 830, 990], 0.12, "triangle", 0.022);
+      burstAt(mesh.getWorldPosition(new THREE.Vector3()), mesh.material.color.getHex(), allOn ? 10 : 4);
+      pulseHaptic(allOn ? 18 : 8);
       setStatus(`Switch ${mesh.userData.toggleIndex + 1}: ${mesh.userData.on ? "on" : "off"}`);
     },
     tick: (object, dt) => {
@@ -371,6 +421,8 @@ function createSquish() {
       object.userData.velocity.y += 1.8;
       playTone(210 + object.userData.squishTone * 22, 0.16, "sine", 0.045, 120);
       playNoise(0.05, 0.016, 500);
+      burstAt(object.position, palette.plum, 5);
+      pulseHaptic(12);
       setStatus("Soft squish: boop");
     },
     onDrag: (object, point) => {
@@ -413,7 +465,8 @@ function createSlider() {
     base: new THREE.Vector3(-1.32, 0.1, 1.42),
     onClick: (object) => {
       object.userData.slide = object.userData.slide > 0 ? -0.95 : 0.95;
-      playTone(260, 0.12, "triangle", 0.035, 520);
+      playSnap(260);
+      burstAt(object.position, palette.green, 5);
       setStatus("Magnetic slider: snap");
     },
     onDrag: (object, point) => {
@@ -426,7 +479,7 @@ function createSlider() {
       const detent = Math.round((bead.position.x + 1) * 2);
       if (detent !== object.userData.lastDetent && Math.abs(bead.position.x - object.userData.slide) < 0.035) {
         object.userData.lastDetent = detent;
-        playTone(340 + detent * 85, 0.045, "sine", 0.018);
+        playClick(340 + detent * 85, false);
       }
     },
   });
@@ -460,6 +513,8 @@ function createStack() {
       object.userData.spin.y += 2.8;
       object.userData.bump = 1;
       playChord([180, 240, 310, 390], 0.09, "triangle", 0.022);
+      burstAt(object.position, palette.cream, 6);
+      pulseHaptic(10);
       setStatus("Pebble stack: soft wobble");
     },
     tick: (object, dt, elapsed) => {
@@ -507,6 +562,7 @@ function createBeadOrbit() {
       object.userData.direction *= -1;
       object.userData.beadSpeed += 2.6;
       playChord(object.userData.direction > 0 ? [420, 520, 640] : [640, 520, 420], 0.08, "sine", 0.024);
+      burstAt(object.position, object.userData.direction > 0 ? palette.cool : palette.coral, 7);
       setStatus(`Bead orbit: ${object.userData.direction > 0 ? "forward" : "reverse"}`);
     },
     tick: (object, dt) => {
@@ -515,6 +571,275 @@ function createBeadOrbit() {
         bead.userData.angle += object.userData.beadSpeed * object.userData.direction * dt * (i % 2 ? 0.78 : 1);
         bead.position.x = Math.cos(bead.userData.angle) * 0.84;
         bead.position.z = Math.sin(bead.userData.angle) * 0.84;
+      });
+    },
+  });
+}
+
+function createPopPad() {
+  const root = new THREE.Group();
+  const base = new THREE.Mesh(
+    new THREE.BoxGeometry(1.9, 0.16, 1.35),
+    makePhysical(0x263034, { roughness: 0.5, metalness: 0.04 }),
+  );
+  base.position.y = 0.08;
+  root.add(base);
+
+  const bubbles = [];
+  const colors = [palette.pink, palette.lemon, palette.mint, palette.violet, palette.coral, palette.blue];
+  for (let z = 0; z < 2; z++) {
+    for (let x = 0; x < 3; x++) {
+      const index = z * 3 + x;
+      const bubble = new THREE.Mesh(
+        new THREE.SphereGeometry(0.22, 32, 18, 0, Math.PI * 2, 0, Math.PI * 0.58),
+        makePhysical(colors[index], { roughness: 0.42, metalness: 0, clearcoat: 0.5 }),
+      );
+      bubble.position.set(-0.55 + x * 0.55, 0.23, -0.28 + z * 0.56);
+      bubble.userData.isPopBubble = true;
+      bubble.userData.popIndex = index;
+      bubble.userData.pop = 0;
+      bubble.userData.down = false;
+      root.add(bubble);
+      bubbles.push(bubble);
+    }
+  }
+
+  return addFidget({
+    root,
+    name: "Pop pad",
+    kind: "popPad",
+    base: new THREE.Vector3(3.05, 0.02, 1.35),
+    onClick: (object, hit) => {
+      const bubble = hit?.object?.userData.isPopBubble ? hit.object : bubbles[Math.floor(Math.random() * bubbles.length)];
+      bubble.userData.down = !bubble.userData.down;
+      bubble.userData.pop = 1;
+      playPop(bubble.userData.down ? 155 : 230);
+      burstAt(bubble.getWorldPosition(new THREE.Vector3()), bubble.material.color.getHex(), 6);
+      pulseHaptic(14);
+      const popped = bubbles.filter((item) => item.userData.down).length;
+      if (popped === bubbles.length) playChord([310, 390, 520, 660], 0.1, "triangle", 0.026);
+      setStatus(`Pop pad: ${popped}/${bubbles.length} tucked`);
+    },
+    tick: (object, dt) => {
+      bubbles.forEach((bubble) => {
+        bubble.userData.pop = Math.max(0, bubble.userData.pop - dt * 5.5);
+        const targetY = bubble.userData.down ? 0.11 : 0.23;
+        const pop = bubble.userData.pop;
+        bubble.position.y = THREE.MathUtils.damp(bubble.position.y, targetY, 18, dt);
+        bubble.scale.set(1 + pop * 0.16, bubble.userData.down ? 0.52 - pop * 0.08 : 1 + pop * 0.12, 1 + pop * 0.16);
+      });
+    },
+  });
+}
+
+function createRatchetWheel() {
+  const root = new THREE.Group();
+  const wheel = new THREE.Group();
+  const ring = new THREE.Mesh(
+    new THREE.TorusGeometry(0.58, 0.1, 18, 72),
+    makePhysical(palette.orange, { roughness: 0.27, metalness: 0.18, clearcoat: 0.8 }),
+  );
+  wheel.add(ring);
+  for (let i = 0; i < 14; i++) {
+    const tooth = new THREE.Mesh(
+      new THREE.BoxGeometry(0.1, 0.2, 0.18),
+      makePhysical(palette.orange, { roughness: 0.33, metalness: 0.12, clearcoat: 0.7 }),
+    );
+    const angle = (i / 14) * Math.PI * 2;
+    tooth.position.set(Math.cos(angle) * 0.76, 0, Math.sin(angle) * 0.76);
+    tooth.rotation.y = -angle;
+    wheel.add(tooth);
+  }
+  wheel.rotation.x = Math.PI / 2;
+  wheel.position.y = 0.42;
+  root.add(wheel);
+
+  const peg = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.16, 0.16, 0.28, 32),
+    makePhysical(0x333b3f, { roughness: 0.36, metalness: 0.2 }),
+  );
+  peg.position.y = 0.42;
+  peg.rotation.x = Math.PI / 2;
+  root.add(peg);
+  root.userData.ratchetAngle = 0;
+  root.userData.lastStep = 0;
+
+  return addFidget({
+    root,
+    name: "Ratchet wheel",
+    kind: "ratchet",
+    base: new THREE.Vector3(-4.08, 0.04, -1.62),
+    onClick: (object) => {
+      object.userData.spin.y += 4.4;
+      playClick(470, true);
+      burstAt(object.position, palette.orange, 5);
+      setStatus("Ratchet wheel: click run");
+    },
+    onDrag: (object, point) => {
+      const local = object.worldToLocal(point.clone());
+      const angle = Math.atan2(local.z, local.x);
+      const delta = THREE.MathUtils.euclideanModulo(angle - object.userData.ratchetAngle + Math.PI, Math.PI * 2) - Math.PI;
+      object.userData.spin.y += THREE.MathUtils.clamp(delta * 7, -1.2, 1.2);
+      object.userData.ratchetAngle = angle;
+    },
+    tick: (object, dt) => {
+      wheel.rotation.z += object.userData.spin.y * dt;
+      object.userData.spin.y *= Math.pow(0.91, dt * 60);
+      const step = Math.floor(wheel.rotation.z / (Math.PI / 7));
+      if (step !== object.userData.lastStep && Math.abs(object.userData.spin.y) > 0.7) {
+        object.userData.lastStep = step;
+        playClick(420 + Math.abs(step % 5) * 25, true);
+      }
+    },
+  });
+}
+
+function createMiniKeys() {
+  const root = new THREE.Group();
+  const base = new THREE.Mesh(
+    new THREE.BoxGeometry(2.05, 0.18, 0.76),
+    makePhysical(0x22292e, { roughness: 0.48, metalness: 0.06 }),
+  );
+  base.position.y = 0.09;
+  root.add(base);
+
+  const keys = [];
+  const notes = [262, 330, 392, 494, 587];
+  for (let i = 0; i < 5; i++) {
+    const key = new THREE.Mesh(
+      new THREE.BoxGeometry(0.3, 0.19, 0.48),
+      makePhysical(i % 2 ? palette.cool : palette.cream, { roughness: 0.3, clearcoat: 0.7 }),
+    );
+    key.position.set(-0.72 + i * 0.36, 0.27, 0);
+    key.userData.isKey = true;
+    key.userData.keyIndex = i;
+    key.userData.press = 0;
+    root.add(key);
+    keys.push(key);
+  }
+
+  return addFidget({
+    root,
+    name: "Tiny keys",
+    kind: "keys",
+    base: new THREE.Vector3(0.0, 0.04, 2.95),
+    onClick: (object, hit) => {
+      const key = hit?.object?.userData.isKey ? hit.object : keys[Math.floor(Math.random() * keys.length)];
+      key.userData.press = 1;
+      playTone(notes[key.userData.keyIndex], 0.18, "triangle", 0.033, notes[key.userData.keyIndex] * 1.01);
+      burstAt(key.getWorldPosition(new THREE.Vector3()), key.material.color.getHex(), 4);
+      setStatus(`Tiny keys: note ${key.userData.keyIndex + 1}`);
+    },
+    tick: (object, dt) => {
+      keys.forEach((key) => {
+        key.userData.press = Math.max(0, key.userData.press - dt * 5);
+        key.position.y = 0.27 - key.userData.press * 0.11;
+        key.rotation.x = -key.userData.press * 0.18;
+      });
+    },
+  });
+}
+
+function createMarbleRun() {
+  const root = new THREE.Group();
+  const track = new THREE.Mesh(
+    new THREE.TorusGeometry(0.74, 0.045, 14, 100),
+    makePhysical(0x3d454a, { roughness: 0.36, metalness: 0.2 }),
+  );
+  track.rotation.x = Math.PI / 2;
+  track.position.y = 0.26;
+  root.add(track);
+
+  const marble = new THREE.Mesh(
+    new THREE.SphereGeometry(0.16, 32, 18),
+    makePhysical(palette.lemon, { roughness: 0.18, metalness: 0.02, clearcoat: 0.9 }),
+  );
+  root.add(marble);
+  root.userData.marbleAngle = 0;
+  root.userData.marbleSpeed = 0.7;
+  root.userData.lastTick = 0;
+
+  return addFidget({
+    root,
+    name: "Marble loop",
+    kind: "marble",
+    base: new THREE.Vector3(4.15, 0.02, -1.5),
+    onClick: (object) => {
+      object.userData.marbleSpeed += 3.2;
+      playSnap(360);
+      burstAt(object.position, palette.lemon, 5);
+      setStatus("Marble loop: rolling faster");
+    },
+    tick: (object, dt) => {
+      object.userData.marbleSpeed *= Math.pow(0.985, dt * 60);
+      object.userData.marbleAngle += object.userData.marbleSpeed * dt;
+      marble.position.set(
+        Math.cos(object.userData.marbleAngle) * 0.74,
+        0.26 + Math.sin(object.userData.marbleAngle * 2) * 0.05,
+        Math.sin(object.userData.marbleAngle) * 0.74,
+      );
+      marble.rotation.z -= object.userData.marbleSpeed * dt * 2;
+      const tick = Math.floor(object.userData.marbleAngle / (Math.PI / 2));
+      if (tick !== object.userData.lastTick && object.userData.marbleSpeed > 1.4) {
+        object.userData.lastTick = tick;
+        playClick(520 + Math.abs(tick % 4) * 55, false);
+      }
+    },
+  });
+}
+
+function createClickCube() {
+  const root = new THREE.Group();
+  const body = new THREE.Mesh(
+    new THREE.BoxGeometry(0.86, 0.86, 0.86),
+    makePhysical(0x2c3439, { roughness: 0.42, metalness: 0.08, clearcoat: 0.45 }),
+  );
+  body.position.y = 0.48;
+  root.add(body);
+
+  const buttons = [];
+  const faceData = [
+    { pos: [0, 0.48, 0], rot: [0, 0, 0], color: palette.coral },
+    { pos: [0, 0, 0.48], rot: [Math.PI / 2, 0, 0], color: palette.mint },
+    { pos: [0.48, 0, 0], rot: [0, 0, Math.PI / 2], color: palette.blue },
+  ];
+  faceData.forEach((face, index) => {
+    const button = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.18, 0.18, 0.08, 32),
+      makePhysical(face.color, { roughness: 0.3, metalness: 0.05, clearcoat: 0.8 }),
+    );
+    button.position.set(face.pos[0], 0.48 + face.pos[1], face.pos[2]);
+    button.rotation.set(face.rot[0], face.rot[1], face.rot[2]);
+    button.userData.isCubeButton = true;
+    button.userData.buttonIndex = index;
+    button.userData.press = 0;
+    root.add(button);
+    buttons.push(button);
+  });
+
+  return addFidget({
+    root,
+    name: "Click cube",
+    kind: "cube",
+    base: new THREE.Vector3(-0.95, 0.0, -3.02),
+    onClick: (object, hit) => {
+      const button = hit?.object?.userData.isCubeButton ? hit.object : buttons[Math.floor(Math.random() * buttons.length)];
+      button.userData.press = 1;
+      object.userData.spin.x += 0.7;
+      object.userData.spin.z -= 0.9;
+      playClick(520 + button.userData.buttonIndex * 110, true);
+      burstAt(button.getWorldPosition(new THREE.Vector3()), button.material.color.getHex(), 5);
+      pulseHaptic(9);
+      setStatus(`Click cube: button ${button.userData.buttonIndex + 1}`);
+    },
+    tick: (object, dt) => {
+      object.rotation.x += object.userData.spin.x * dt;
+      object.rotation.z += object.userData.spin.z * dt;
+      object.userData.spin.multiplyScalar(Math.pow(0.88, dt * 60));
+      buttons.forEach((button) => {
+        button.userData.press = Math.max(0, button.userData.press - dt * 6);
+        const press = button.userData.press;
+        button.scale.set(1 + press * 0.08, 1 + press * 0.08, 1 - press * 0.34);
       });
     },
   });
@@ -612,6 +937,8 @@ function animate() {
     if (!object.userData.selected) {
       object.position.addScaledVector(object.userData.velocity, dt);
       object.userData.velocity.multiplyScalar(Math.pow(0.88, dt * 60));
+      object.position.y = THREE.MathUtils.damp(object.position.y, object.userData.home.y, 7, dt);
+      object.userData.velocity.y *= Math.pow(0.72, dt * 60);
       object.position.x = THREE.MathUtils.clamp(object.position.x, -4.8, 4.8);
       object.position.z = THREE.MathUtils.clamp(object.position.z, -3.6, 3.6);
     }
@@ -622,6 +949,21 @@ function animate() {
 
     object.userData.tick?.(object, dt, elapsed);
   });
+
+  for (let i = bursts.length - 1; i >= 0; i--) {
+    const dot = bursts[i];
+    dot.userData.life -= dt * 1.9;
+    dot.position.addScaledVector(dot.userData.velocity, dt);
+    dot.userData.velocity.y -= dt * 1.8;
+    dot.material.opacity = Math.max(0, dot.userData.life);
+    dot.scale.setScalar(0.75 + dot.userData.life * 0.75);
+    if (dot.userData.life <= 0) {
+      scene.remove(dot);
+      dot.geometry.dispose();
+      dot.material.dispose();
+      bursts.splice(i, 1);
+    }
+  }
 
   renderer.render(scene, camera);
 }
@@ -669,7 +1011,30 @@ function resetObjects() {
     if (object.userData.kind === "stack") object.userData.bump = 0;
     if (object.userData.kind === "spin") object.userData.glow = 0;
     if (object.userData.kind === "beads") object.userData.direction = 1;
+    if (object.userData.kind === "popPad") {
+      object.traverse((child) => {
+        if (child.userData.isPopBubble) {
+          child.userData.down = false;
+          child.userData.pop = 0;
+        }
+      });
+    }
+    if (object.userData.kind === "ratchet") {
+      object.userData.ratchetAngle = 0;
+      object.userData.lastStep = 0;
+    }
+    if (object.userData.kind === "marble") {
+      object.userData.marbleAngle = 0;
+      object.userData.marbleSpeed = 0.7;
+      object.userData.lastTick = 0;
+    }
   });
+  for (let i = bursts.length - 1; i >= 0; i--) {
+    scene.remove(bursts[i]);
+    bursts[i].geometry.dispose();
+    bursts[i].material.dispose();
+    bursts.splice(i, 1);
+  }
   playChord([320, 260, 210], 0.08, "triangle", 0.026);
   setStatus("Everything is back on the desk");
 }
